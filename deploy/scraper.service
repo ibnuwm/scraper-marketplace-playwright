@@ -1,0 +1,41 @@
+# systemd unit file for Marketplace Scraper Service
+# Install:
+#   sudo cp deploy/scraper.service /etc/systemd/system/scraper.service
+#   sudo useradd -r -s /bin/bash scraper
+#   sudo chown -R scraper:scraper /opt/scraper-service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now scraper
+# View logs:
+#   sudo journalctl -u scraper -f
+
+[Unit]
+Description=Marketplace Scraper Service (Shopee + TikTok)
+After=network.target
+
+[Service]
+Type=simple
+User=scraper
+Group=scraper
+WorkingDirectory=/opt/scraper-service
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/opt/scraper-service/.env
+ExecStart=/opt/scraper-service/.venv/bin/uvicorn src.main:app --host 0.0.0.0 --port 3000 --workers 1 --no-access-log
+Restart=always
+RestartSec=5
+# File descriptor limit for Playwright
+LimitNOFILE=65536
+# Memory cap: restart if >3GB (Chromium cenderung memory leak jangka panjang)
+MemoryMax=3G
+MemoryHigh=2.5G
+# Kill whole cgroup so zombie Chromium dies with the service
+KillMode=mixed
+TimeoutStopSec=30
+# Nice level (lower priority vs other services)
+Nice=5
+# Standard output goes to journald (read with journalctl)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=scraper
+
+[Install]
+WantedBy=multi-user.target
